@@ -2,6 +2,11 @@
 
 Formato: versión, fecha y lo que cambia para quien usa la app. Versiones con [semver](https://semver.org/lang/es/).
 
+## Sin publicar
+
+- Windows: el instalador pone la app en `C:\Program Files\Revelado` para todo el equipo (pide permiso de administrador).
+  Si tenías la 0.1.0-beta, desinstálala antes desde Configuración → Aplicaciones: estaba en tu carpeta de usuario.
+
 ## 0.1.0-beta · 2026-12-18
 
 Primera versión de prueba.

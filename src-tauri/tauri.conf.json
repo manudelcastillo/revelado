@@ -47,6 +47,11 @@
         ]
       }
     },
-    "shortDescription": "Copia las fotos del móvil al conectarlo por USB"
+    "shortDescription": "Copia las fotos del móvil al conectarlo por USB",
+    "windows": {
+      "nsis": {
+        "installMode": "perMachine"
+      }
+    }
   }
 }

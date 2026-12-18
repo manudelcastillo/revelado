@@ -18,6 +18,8 @@ Descarga el instalador de tu sistema en [Releases](https://github.com/manudelcas
 | Debian, Ubuntu | `Revelado_<versión>_amd64.deb` |
 | Cualquier Linux | `Revelado_<versión>_amd64.AppImage` |
 
+En Windows se instala en `C:\Program Files\Revelado` y pide permiso de administrador.
+
 Los instaladores no están firmados: Windows avisará con SmartScreen ("Más información" → "Ejecutar de todas formas").
 
 En Linux con GNOME, el escritorio abre el móvil al conectarlo; la app ofrece un botón **Soltar** para recuperarlo.
