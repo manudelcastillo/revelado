@@ -1,0 +1,10 @@
+{
+  "identifier": "default",
+  "windows": ["popup"],
+  "permissions": [
+    "core:default",
+    "autostart:default",
+    "dialog:default",
+    "opener:default"
+  ]
+}

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revelado popup</title>
+<style>
+  /* Design tokens. Graphite ramp, one accent: the amber of a film camera date imprint */
+  .pop {
+    --bg: #1c1c1e;
+    --raised: #262628;
+    --line: rgba(236, 236, 240, .08);
+    --text: #ececf0;
+    --text-2: #a6a6ae;
+    --text-3: #707078;
+    --amber: #e8a33d;
+    --btn: #ececf0;
+    --btn-text: #1c1c1e;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    --sans: "Segoe UI Variable Text", "Segoe UI", Cantarell, "Ubuntu", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+  }
+  .pop.light {
+    --bg: #fafafa;
+    --raised: #f0f0f2;
+    --line: rgba(28, 28, 30, .08);
+    --text: #1c1c1e;
+    --text-2: #5c5c64;
+    --text-3: #8a8a92;
+    --amber: #a8650a; /* darker shade so it reads as ink on light */
+    --btn: #1c1c1e;
+    --btn-text: #fafafa;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; }
+  .state { display: flex; flex-direction: column; gap: 8px; }
+  .caption { font: 400 12px/16px var(--font-mono, monospace); color: var(--muted-foreground, #888); }
+
+  .pop {
+    font: 400 13px/20px var(--sans);
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px;
+    display: flex; flex-direction: column; gap: 16px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+  }
+  .head { display: flex; align-items: center; gap: 8px; color: var(--text-2); }
+  .head b { font-weight: 500; color: var(--text); }
+  .head .meta { margin-left: auto; font: 400 12px/16px var(--mono); color: var(--text-3); }
+  svg.i { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* The moment: the newest photos on the phone, as a contact strip */
+  .strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .ph { aspect-ratio: 3 / 4; border-radius: 6px; position: relative; overflow: hidden; }
+  .ph.more { background: var(--raised); display: grid; place-items: center; font: 500 13px/1 var(--mono); color: var(--text-2); }
+  .p1 { background: linear-gradient(#9cc3dc 0 52%, #4f7f9a 52% 70%, #d9c7a4 70%); }
+  .p2 { background: radial-gradient(circle at 50% 62%, #f6d28a 0 10%, transparent 11%), linear-gradient(#e7a96b, #b8644a 60%, #3a2a2f 60%); }
+  .p3 { background: radial-gradient(ellipse at 30% 40%, #e9d7bf 0 18%, transparent 19%), linear-gradient(#6b4e3d, #3b2c25); }
+  .p4 { background: linear-gradient(#c9d8c4 0 38%, #6e9a62 38% 64%, #44643b 64%); }
+  .stamp {
+    position: absolute; right: 4px; bottom: 4px;
+    font: 500 9px/1 var(--mono); color: #f0a43a; letter-spacing: .02em;
+    text-shadow: 0 0 1px rgba(0, 0, 0, .5);
+  }
+
+  .figure { display: flex; flex-direction: column; gap: 4px; }
+  .big { font: 500 28px/32px var(--sans); font-variant-numeric: tabular-nums; }
+  .big span { font-size: 15px; font-weight: 400; color: var(--text-2); margin-left: 4px; }
+  .sub { color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+  .dest { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--raised); border-radius: 8px; color: var(--text-2); }
+  .dest code { font: 400 12px/16px var(--mono); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dest a { margin-left: auto; color: var(--text-2); text-decoration: none; }
+  .dest a:hover { color: var(--text); }
+
+  .actions { display: flex; gap: 8px; justify-content: flex-end; }
+  button {
+    font: 500 13px/20px var(--sans); height: 32px; padding: 0 16px; border-radius: 8px; border: 1px solid transparent; cursor: pointer;
+    transition: background-color 120ms var(--ease), transform 80ms var(--ease);
+  }
+  button:active { transform: scale(.98); }
+  button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .primary { background: var(--btn); color: var(--btn-text); }
+  .secondary { background: transparent; color: var(--text-2); border-color: var(--line); }
+  .secondary:hover { background: var(--raised); color: var(--text); }
+  .quiet { background: transparent; color: var(--text-3); padding: 0 8px; margin-right: auto; }
+  .quiet:hover { color: var(--text); }
+
+  .bar { height: 4px; border-radius: 2px; background: var(--raised); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 62%; background: var(--amber); border-radius: 2px; }
+  .now { display: flex; gap: 12px; align-items: center; }
+  .now .ph { width: 40px; flex: none; }
+  .now .file { font: 400 12px/16px var(--mono); color: var(--text-2); }
+
+  .folders { display: flex; flex-direction: column; }
+  .row { display: flex; align-items: center; gap: 8px; height: 32px; border-top: 1px solid var(--line); color: var(--text-2); }
+  .row:first-child { border-top: 0; }
+  .row code { font: 400 12px/16px var(--mono); color: var(--amber); }
+  .row .n { margin-left: auto; font: 400 12px/16px var(--mono); color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .ok { color: var(--text-2); display: flex; align-items: center; gap: 8px; }
+  p { margin: 0; color: var(--text-2); }
+  h2 { margin: 0; font: 500 15px/20px var(--sans); }
+</style>
+</head>
+<body>
+<div class="grid">
+
+  <!-- 1. Phone detected -->
+  <div class="state">
+    <div class="caption">1 · Al conectar</div>
+    <div class="pop">
+      <div class="head">
+        <svg class="i" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+        <b>Pixel 8</b><span class="meta">USB</span>
+      </div>
+      <div class="strip">
+        <div class="ph p1"></div><div class="ph p2"></div><div class="ph p3"></div>
+        <div class="ph p4"><span class="stamp">'26 12 18</span></div>
+        <div class="ph more">+210</div>
+      </div>
+      <div class="figure">
+        <div class="big">214<span>fotos y vídeos nuevos</span></div>
+        <div class="sub">Del 2 al 18 de diciembre · 3,1 GB</div>
+      </div>
+      <div class="dest">
+        <svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <code>Imágenes/Móvil/2026/2026-12</code>
+        <a href="#">Cambiar</a>
+      </div>
+      <div class="actions">
+        <button class="quiet">Ahora no</button>
+        <button class="secondary">Mover</button>
+        <button class="primary">Copiar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1b. Move pressed: inline confirmation, no dialog -->
+  <div class="state">
+    <div class="caption">1b · Al pulsar Mover</div>
+    <div class="pop">
+      <div class="head">
+        <svg class="i" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+        <b>Pixel 8</b><span class="meta">USB</span>
+      </div>
+      <div class="figure">
+        <div class="big">18,4 GB<span>libres en el móvil</span></div>
+        <div class="sub">Se copian las 214 nuevas y se borran del móvil, junto a 1.032 que ya estaban copiadas</div>
+      </div>
+      <div class="dest">
+        <svg class="i" viewBox="0 0 24 24"><path d="M12 9v4"/><path d="M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+        <span>Solo se borra cada archivo tras comprobar su copia</span>
+      </div>
+      <div class="actions">
+        <button class="secondary">Volver</button>
+        <button class="primary">Sí, mover</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Copying -->
+  <div class="state">
+    <div class="caption">2 · Copiando</div>
+    <div class="pop">
+      <div class="head">
+        <svg class="i" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+        <b>Pixel 8</b><span class="meta">USB</span>
+      </div>
+      <div class="figure">
+        <div class="big">132<span>de 214</span></div>
+        <div class="sub">1,9 de 3,1 GB · quedan unos 40 s</div>
+      </div>
+      <div class="bar"><i></i></div>
+      <div class="now">
+        <div class="ph p2"></div>
+        <div class="file">PXL_20261214_172204.jpg<br>→ 2026/2026-12</div>
+      </div>
+      <div class="actions">
+        <button class="secondary">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Done -->
+  <div class="state">
+    <div class="caption">3 · Terminado (tras mover)</div>
+    <div class="pop">
+      <div class="head">
+        <svg class="i" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+        <b>Pixel 8</b><span class="meta">USB</span>
+      </div>
+      <div class="figure">
+        <div class="big">214<span>movidos</span></div>
+        <div class="sub">18,4 GB libres en el móvil</div>
+        <div class="ok"><svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Ya puedes desconectar el teléfono</div>
+      </div>
+      <div class="folders">
+        <div class="row"><code>'26 12</code>Imágenes/Móvil/2026/2026-12<span class="n">198</span></div>
+        <div class="row"><code>'26 11</code>Imágenes/Móvil/2026/2026-11<span class="n">16</span></div>
+      </div>
+      <div class="actions">
+        <button class="secondary">Cerrar</button>
+        <button class="primary">Abrir carpeta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Locked / charge only. Light theme shown -->
+  <div class="state">
+    <div class="caption">4 · Bloqueado (tema claro)</div>
+    <div class="pop light">
+      <div class="head">
+        <svg class="i" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+        <b>Pixel 8</b><span class="meta">USB</span>
+      </div>
+      <div class="figure">
+        <h2>Desbloquea el teléfono</h2>
+        <p>Si aparece una notificación USB, elige Transferencia de archivos. Esta ventana sigue sola en cuanto el teléfono lo permita</p>
+      </div>
+      <div class="actions">
+        <button class="secondary">Ahora no</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

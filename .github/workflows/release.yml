@@ -1,0 +1,65 @@
+# Al subir una etiqueta v* (p. ej. v0.1.0-beta), prueba y publica los instaladores en una release.
+# Las versiones con "-" (beta) salen como pre-release. Sin firmar: ver docs/fase5.md.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # La versión vive solo en tauri.conf.json; la etiqueta tiene que decir lo mismo
+      - name: La etiqueta coincide con la versión
+        shell: bash
+        run: |
+          version=$(grep -m1 '"version"' src-tauri/tauri.conf.json | sed -E 's/.*"version": *"([^"]+)".*/\1/')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "La etiqueta $GITHUB_REF_NAME no coincide con la versión v$version de tauri.conf.json"
+            exit 1
+          fi
+
+      - name: Dependencias de Linux
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      # Sin npm en el proyecto: la CLI de Tauri desde cargo
+      - name: Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tauriScript: cargo tauri
+          tagName: ${{ github.ref_name }}
+          releaseName: Revelado ${{ github.ref_name }}
+          releaseBody: |
+            Instaladores sin firmar.
+            - Windows: `Revelado_*_x64-setup.exe`
+            - Linux: `.deb` (Debian, Ubuntu) o `.AppImage` (cualquier distribución)
+
+            Para actualizar, instala encima de la versión anterior: se conservan los ajustes y lo ya copiado.
+          releaseDraft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
