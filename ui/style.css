@@ -8,7 +8,6 @@
   --line: rgba(236, 236, 240, .08);
   --text: #ececf0;
   --text-2: #a6a6ae;
-  --text-3: #707078;
   --amber: #e8a33d;
   --btn: #ececf0;
   --btn-text: #1c1c1e;
@@ -23,7 +22,6 @@
     --line: rgba(28, 28, 30, .08);
     --text: #1c1c1e;
     --text-2: #5c5c64;
-    --text-3: #8a8a92;
     --amber: #a8650a;
     --btn: #1c1c1e;
     --btn-text: #fafafa;
@@ -45,7 +43,10 @@ html, body { margin: 0; background: transparent; }
 
 .head { display: flex; align-items: center; gap: 8px; color: var(--text-2); }
 .head b { font-weight: 500; color: var(--text); }
-.head .meta { margin-left: auto; font: 400 12px/16px var(--mono); color: var(--text-3); }
+.head b, .tail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tail { direction: rtl; text-align: left; }
+.head .meta, .dest a, .row .n { flex: none; }
+.head .meta { margin-left: auto; font: 400 12px/16px var(--mono); }
 svg.i { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 .strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
@@ -60,11 +61,12 @@ svg.i { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.5; fill
 
 .figure { display: flex; flex-direction: column; gap: 4px; }
 .big { font: 500 28px/32px var(--sans); font-variant-numeric: tabular-nums; }
-.big span { font-size: 15px; font-weight: 400; color: var(--text-2); margin-left: 4px; }
+.big b { font-weight: inherit; }
+.big span { font-size: 15px; font-weight: 400; color: var(--text-2); margin-left: 8px; }
 .sub { color: var(--text-2); font-variant-numeric: tabular-nums; }
 
 .dest { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--raised); border-radius: 8px; color: var(--text-2); }
-.dest code { font: 400 12px/16px var(--mono); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dest code { font: 400 12px/16px var(--mono); color: var(--text); }
 .dest a { margin-left: auto; color: var(--text-2); text-decoration: none; }
 .dest a:hover { color: var(--text); }
 
@@ -74,38 +76,45 @@ button {
   transition: background-color 120ms var(--ease), transform 80ms var(--ease);
 }
 button:active { transform: scale(.98); }
-button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+:is(button, input, a):focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+a:focus-visible { border-radius: 4px; }
+.primary:hover { background: var(--text-2); }
 .primary { background: var(--btn); color: var(--btn-text); }
 .secondary { background: transparent; color: var(--text-2); border-color: var(--line); }
 .secondary:hover { background: var(--raised); color: var(--text); }
-.quiet { background: transparent; color: var(--text-3); padding: 0 8px; margin-right: auto; }
+.quiet { background: transparent; color: var(--text-2); padding: 0 8px; margin-right: auto; }
 .quiet:hover { color: var(--text); }
 
 .bar { height: 4px; border-radius: 2px; background: var(--raised); overflow: hidden; }
-.bar i { display: block; height: 100%; width: 0; background: var(--amber); border-radius: 2px; }
-.now .file { font: 400 12px/16px var(--mono); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar i { display: block; height: 100%; background: var(--amber); transform-origin: left; transition: transform 120ms var(--ease); }
+.now { font: 400 12px/16px var(--mono); }
+.folder { display: flex; gap: 8px; color: var(--text-2); margin-top: 4px; min-height: 16px; }
+.folder:has(#folder:not(:empty))::before { content: '→'; }
+#eta { margin-right: auto; align-self: center; color: var(--text-2); font-variant-numeric: tabular-nums; }
 
 .folders { display: flex; flex-direction: column; }
-.row { display: flex; align-items: center; gap: 8px; height: 32px; border-top: 1px solid var(--line); color: var(--text-2); min-width: 0; }
+.row { display: flex; align-items: center; gap: 8px; height: 32px; box-sizing: border-box; border-top: 1px solid var(--line); color: var(--text-2); min-width: 0; }
 .row:first-child { border-top: 0; }
 .row code { font: 400 12px/16px var(--mono); color: var(--amber); flex: none; }
 .row span:not(.n) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row .n { margin-left: auto; font: 400 12px/16px var(--mono); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.row .n { margin-left: auto; font: 400 12px/16px var(--mono); font-variant-numeric: tabular-nums; }
 .ok { color: var(--text-2); display: flex; align-items: center; gap: 8px; }
 
 /* Filas de grupos: la fila de carpetas del resumen, con casilla y enlace Borrar */
-.row input { margin: 0; accent-color: var(--btn); width: 16px; height: 16px; flex: none; }
-.row input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+input[type=checkbox] { margin: 0; accent-color: var(--btn); width: 16px; height: 16px; flex: none; cursor: pointer; }
+label.row:has(:checked) span { color: var(--text); }
 .row a { color: var(--text-2); text-decoration: none; flex: none; }
 .row a:hover { color: var(--text); }
-.row a:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 4px; }
-.row.off span { color: var(--text-3); }
 
 /* Ajustes: la misma fila que el destino, con una casilla del sistema */
-.dest input { margin: 0 0 0 auto; accent-color: var(--btn); width: 16px; height: 16px; }
-.dest input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.dest input { margin-left: auto; }
 #update a { color: var(--text); }
-#update a:focus-visible, .dest a:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pop { animation: none; }
+  button, .bar i { transition: none; }
+  button:active { transform: none; }
+}
 
 p { margin: 0; color: var(--text-2); }
 h2 { margin: 0; font: 500 15px/20px var(--sans); }

@@ -22,4 +22,4 @@ Diferencias con el diseño, a propósito:
 - Estado 1 con grupos de carpetas (no está en el diseño): una fila por grupo con casilla, con el estilo de las filas de carpetas del estado 3. La cifra grande suma solo lo marcado.
 - 1c (borrar capturas sin copiar) copia el formato de 1b. `Enter` vuelve atrás; borrar exige pulsar el botón.
 - Ajustes no está en el diseño: reutiliza la fila de destino (`.dest`) y los botones, sin estilos nuevos.
-- Sin sombra: la ventana es transparente y la sombra la pone el escritorio.
+- En Windows se desactiva la sombra nativa para evitar el segundo borde. El contorno de la ventana transparente se dibuja en CSS.

@@ -2,10 +2,30 @@
 
 Formato: versión, fecha y lo que cambia para quien usa la app. Versiones con [semver](https://semver.org/lang/es/).
 
-## Sin publicar
+## 0.2.0 · 2026-12-19
 
-- Windows: el instalador pone la app en `C:\Program Files\Revelado` para todo el equipo (pide permiso de administrador).
-  Si tenías la 0.1.0-beta, desinstálala antes desde Configuración → Aplicaciones: estaba en tu carpeta de usuario.
+**Si usas la 0.1.0-beta en Windows**, desinstálala primero desde Configuración → Aplicaciones. La beta se instalaba en tu carpeta de usuario. La versión 0.2.0 se instala en `C:\Program Files\Revelado` para todo el equipo y pide permiso de administrador.
+
+### Transferencias
+
+- La ventana indica si está copiando, moviendo o borrando archivos. El contador muestra cuántos lleva y cuántos hay en total.
+- El nombre del archivo y la carpeta de destino aparecen en líneas separadas. Las rutas largas conservan el final y la extensión del archivo. Al pasar el puntero se puede leer el texto completo.
+- La barra avanza con suavidad y comunica el porcentaje a los lectores de pantalla. Si los archivos no tienen tamaño, el progreso se calcula por número de archivos.
+- El tiempo restante aparece junto a Cancelar. La estimación espera a tener una muestra suficiente y desaparece al terminar.
+
+### Ventana y accesibilidad
+
+- Se corrige el doble borde de las esquinas en Windows al desactivar la sombra nativa.
+- Mejoran el contraste en los temas claro y oscuro, la alineación de las filas y la lectura de las cantidades y los grupos seleccionados.
+- El foco del teclado se mantiene al marcar grupos y al actualizar el progreso. Los ajustes de tamaño ya no vuelven a activar la ventana.
+- La interfaz respeta la preferencia del sistema para reducir el movimiento.
+
+### Rendimiento y mantenimiento
+
+- Durante una transferencia solo se actualizan los datos que cambian. La ventana y el botón Cancelar se mantienen entre archivos.
+- Se liberan las miniaturas al sustituir la lista de archivos, descartar el aviso o desconectar el teléfono.
+- Se unifican los estilos de los controles y la configuración del ancho de la ventana.
+- Se añaden pruebas de interfaz para el progreso, el foco, el tiempo restante y la liberación de miniaturas.
 
 ## 0.1.0-beta · 2026-12-18
 

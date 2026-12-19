@@ -18,6 +18,7 @@ const n = x => num.format(x);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 function size(bytes) {
+  if (bytes === 0) return '0 MB';
   if (bytes < 1e9) return `${n(Math.max(1, Math.round(bytes / 1e6)))} MB`;
   return `${(bytes / 1e9).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} GB`;
 }
@@ -79,9 +80,10 @@ let update = null;     // versión nueva encontrada, para el botón Descargar
 let phone = 'Teléfono';
 let found = null;      // último Found, para volver desde las confirmaciones
 let selected = [];     // grupos marcados (Ajustes y casillas del estado 1)
-let started = null;    // hora y bytes al empezar a copiar, para el tiempo restante
+let started;
 
-const head = () => `<div class="head">${icons.phone}<b>${esc(phone)}</b><span class="meta">USB</span></div>`;
+const head = (status = 'USB') => `<div class="head">${icons.phone}<b>${esc(phone)}</b><span class="meta">${status}</span></div>`;
+const destination = path => `<div class="dest">${icons.folder}<code class="tail" title="${esc(path)}"><bdi dir="ltr">${esc(path)}</bdi></code><a href="#" data-do="choose">Cambiar</a></div>`;
 const btn = (cls, label, action, key = '') => `<button class="${cls}" data-do="${action}"${key ? ` data-key="${key}"` : ''}>${label}</button>`;
 const message = (title, text, buttons) => `
   ${head()}
@@ -100,7 +102,7 @@ const views = {
       const on = selected.includes(g.id);
       const what = g.count ? `${n(g.count)} · ${size(g.bytes)}` : 'al día';
       const del = g.delete && g.all_count ? `<a href="#" data-do="delete-confirm" data-group="${g.id}">Borrar</a>` : '';
-      return `<label class="row${on ? '' : ' off'}"><input type="checkbox" data-pick="${g.id}"${on ? ' checked' : ''}><span>${esc(g.label)}</span><span class="n">${what}</span>${del}</label>`;
+      return `<label class="row"><input type="checkbox" data-pick="${g.id}"${on ? ' checked' : ''}><span>${esc(g.label)}</span><span class="n">${what}</span>${del}</label>`;
     }).join('');
     const media = t.ids.every(id => id === 'camera' || id === 'whatsapp' || id === 'screenshots');
     const figure = t.count
@@ -112,7 +114,7 @@ const views = {
       ${strip}
       <div class="figure">${figure}</div>
       <div class="folders">${rows}</div>
-      <div class="dest">${icons.folder}<code>${esc(s.dest)}</code><a href="#" data-do="choose">Cambiar</a></div>
+      ${destination(s.dest)}
       <div class="actions">
         ${btn('quiet', 'Ahora no', 'dismiss', 'esc')}
         ${t.move_count ? btn('secondary', 'Mover', 'confirm') : ''}
@@ -151,18 +153,19 @@ const views = {
       </div>`;
   },
   progress(s) {
-    const elapsed = (Date.now() - started.at) / 1000, done = s.bytes_done - started.bytes;
-    const eta = elapsed > 2 && done > 0 ? ` · ${remaining(elapsed / done * (s.bytes_total - s.bytes_done))}` : '';
-    const pct = s.bytes_total ? (s.bytes_done / s.bytes_total) * 100 : 100;
+    const action = { copy: 'Copiando', move: 'Moviendo', delete: 'Borrando' }[s.mode];
     return `
-      ${head()}
+      ${head(action + ' · USB')}
       <div class="figure">
-        <div class="big">${n(s.done)}<span>de ${n(s.total)}</span></div>
-        <div class="sub">${sizePair(s.bytes_done, s.bytes_total)}${eta}</div>
+        <div class="big"><b id="count"></b><span>de ${n(s.total)} ${s.total === 1 ? 'archivo' : 'archivos'}</span></div>
+        <div class="sub" id="bytes"></div>
       </div>
-      <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-      <div class="now"><div class="file">${esc(s.file)}${s.folder ? `<br>→ ${esc(s.folder)}` : ''}</div></div>
-      <div class="actions">${btn('secondary', 'Cancelar', 'cancel')}</div>`;
+      <div class="bar" role="progressbar" aria-label="${action}"><i></i></div>
+      <div class="now">
+        <div class="tail"><bdi dir="ltr" id="file"></bdi></div>
+        ${s.mode === 'delete' ? '' : '<div class="folder"><div class="tail"><bdi dir="ltr" id="folder"></bdi></div></div>'}
+      </div>
+      <div class="actions"><span id="eta"></span>${btn('secondary', 'Cancelar', 'cancel')}</div>`;
   },
   done(s) {
     const total = s.mode === 'copy' ? s.copied : s.deleted;
@@ -207,7 +210,7 @@ const views = {
   settings: s => `
     <div class="head">${icons.phone}<b>Revelado</b></div>
     <h2>Ajustes</h2>
-    <div class="dest">${icons.folder}<code>${esc(s.dest)}</code><a href="#" data-do="choose">Cambiar</a></div>
+    ${destination(s.dest)}
     <label class="dest">${icons.power}<span>Iniciar con el sistema</span><input type="checkbox" data-do="autostart"${s.autostart ? ' checked' : ''}></label>
     <div class="figure"><p>Avisar al conectar si hay algo nuevo en</p></div>
     <div class="folders">${s.all.map(([id, label]) =>
@@ -244,33 +247,60 @@ let current = '';
 
 let shownHeight = 0;
 
+function updateProgress(s) {
+  const elapsed = (performance.now() - started.at) / 1000;
+  const done = s.bytes_done - started.bytes;
+  const left = s.bytes_total - s.bytes_done;
+  const ratio = s.bytes_total ? s.bytes_done / s.bytes_total : s.done / s.total;
+  const bar = pop.querySelector('.bar');
+  bar.firstElementChild.style.transform = `scaleX(${ratio})`;
+  bar.setAttribute('aria-valuenow', Math.round(ratio * 100));
+  pop.querySelector('#count').textContent = n(s.done);
+  pop.querySelector('#bytes').textContent = sizePair(s.bytes_done, s.bytes_total);
+  // Evitar extrapolar unos pocos KB al resto de una transferencia grande.
+  const enough = elapsed > 2 && done >= Math.min(1e6, s.bytes_total / 100);
+  pop.querySelector('#eta').textContent = enough && left > 0 ? remaining(elapsed / done * left) : '';
+  for (const key of ['file', 'folder']) {
+    const node = pop.querySelector('#' + key);
+    if (node) node.title = node.textContent = s[key];
+  }
+}
+
 async function render(state, data) {
   const changed = state !== current;
+  if (!changed && state === 'progress') return updateProgress(data);
   current = state;
   pop.innerHTML = views[state](data);
+  if (state === 'progress') {
+    started = { at: performance.now(), bytes: data.bytes_done };
+    updateProgress(data);
+  }
   if (changed) { pop.style.animation = 'none'; pop.offsetHeight; pop.style.animation = ''; }
   // Mostrar y ajustar el alto solo si cambia: en el progreso no robar el foco en cada archivo
   const height = Math.ceil(pop.getBoundingClientRect().height);
-  if (changed || height !== shownHeight) {
+  if (changed || height !== shownHeight || state === 'settings') {
     shownHeight = height;
-    await invoke('show', { height });
+    await invoke('show', { height, activate: state === 'settings' });
   }
-  if (!changed) return;
+  if (!changed || current !== state) return;
   // Con foco para que Enter funcione, pero sin el anillo hasta que se use el teclado
   (pop.querySelector('[data-key~="enter"]') || pop.querySelector('button'))?.focus({ focusVisible: false });
+}
+
+function clearFound() {
+  for (const url of found?.urls ?? []) URL.revokeObjectURL(url);
+  found = null;
 }
 
 function onEvent(ev) {
   if (ev.name) phone = ev.name;
   switch (ev.state) {
     case 'found':
+      clearFound();
       // Sin nada nuevo en lo marcado, o tras una copia: se guarda sin enseñar la ventana
       found = ev;
       return ev.notify ? render('found', ev) : undefined;
-    case 'progress':
-      if (current !== 'progress') started = { at: Date.now(), bytes: 0 };
-      return render('progress', ev);
-    case 'gone': current = ''; return invoke('hide');
+    case 'gone': clearFound(); current = ''; return invoke('hide');
     default: return render(ev.state, ev);
   }
 }
@@ -293,7 +323,7 @@ async function run(action, el) {
         if (found && totals(found).count) return render('found', found);
         current = ''; return await invoke('hide');
       case 'cancel': return await invoke('cancel_copy');
-      case 'dismiss': current = ''; return await invoke('dismiss');
+      case 'dismiss': clearFound(); current = ''; return await invoke('dismiss');
       case 'open': return await invoke('open_folder');
       case 'hide': current = ''; return await invoke('hide');
       case 'download': current = ''; await invoke('open_release', { url: update.url }); return await invoke('hide');
@@ -315,7 +345,8 @@ async function run(action, el) {
       case 'choose': {
         const s = await invoke('choose_folder');
         if (found) found.dest = s.dest;
-        pop.querySelectorAll('.dest code').forEach(c => { c.textContent = s.dest; });
+        const code = pop.querySelector('.dest code');
+        if (code) code.title = code.firstElementChild.textContent = s.dest;
         return;
       }
     }
@@ -336,7 +367,10 @@ pop.addEventListener('change', async e => {
     selected = e.target.checked ? [...new Set([...selected, id])] : selected.filter(g => g !== id);
     try { selected = (await invoke('set_settings', { groups: selected })).groups; }
     catch (err) { return render('error', { kind: 'other', message: String(err) }); }
-    if (current === 'found') render('found', found);
+    if (current === 'found') {
+      render('found', found);
+      pop.querySelector(`[data-pick="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    }
     return;
   }
   if (e.target.dataset.do === 'check-updates') {

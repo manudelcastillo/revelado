@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Prueba de progreso de Revelado</title>
+<link rel="stylesheet" href="../ui/style.css">
+<div id="pop" class="pop"></div>
+<script>
+  // Abrir en el navegador sin Tauri ni teléfono. El título indica el resultado.
+  const calls = [];
+  window.__TAURI__ = {
+    core: { invoke: async (cmd, args) => {
+      calls.push({ cmd, args });
+      if (cmd === 'get_settings') return { groups: [] };
+    } },
+    event: { listen() {} },
+  };
+</script>
+<script src="../ui/app.js"></script>
+<script>
+  async function checkProgress() {
+    const check = (ok, message) => { if (!ok) throw Error(message); };
+    const event = { state: 'progress', mode: 'copy', name: 'Nothing A063',
+      done: 1, total: 3509, bytes_done: 1000, bytes_total: 5400000000,
+      file: 'PTT-20220401-WA0000.opus', folder: 'WhatsApp documentos/2022/2022-04' };
+    await onEvent(event);
+    const cancel = pop.querySelector('button');
+    const bar = pop.querySelector('[role=progressbar]');
+    cancel.focus();
+    started.at -= 38000;
+    await onEvent({ ...event, done: 2, bytes_done: 11000 });
+    check(!pop.querySelector('#eta').textContent, 'Estimación con una muestra insuficiente');
+    await onEvent({ ...event, done: 296, bytes_done: 201000000, file: '<archivo>.opus' });
+    check(document.activeElement === cancel, 'Se perdió el foco de Cancelar');
+    check(calls.filter(c => c.cmd === 'show').length === 1, 'Se reactivó la ventana');
+    check(bar.getAttribute('aria-valuenow') === '4', 'Porcentaje incorrecto');
+    check(pop.querySelector('#file').textContent === '<archivo>.opus', 'Nombre incorrecto');
+    check(pop.querySelector('#eta').textContent, 'Falta la estimación');
+    await onEvent({ ...event, done: event.total, bytes_done: event.bytes_total });
+    check(!pop.querySelector('#eta').textContent, 'Queda tiempo al terminar');
+    check(bar.getAttribute('aria-valuenow') === '100', 'Progreso incompleto');
+    await onEvent({ state: 'gone' });
+    const url = URL.createObjectURL(new Blob(['miniatura']));
+    await onEvent({ state: 'found', notify: false, urls: [url] });
+    await onEvent({ state: 'found', notify: false });
+    check(await fetch(url).then(() => false, () => true), 'Miniatura sin liberar');
+    await onEvent({ ...event, mode: 'delete', folder: '' });
+    check(!pop.querySelector('#folder'), 'Borrar no tiene destino');
+    await onEvent({ state: 'gone' });
+    await onEvent(event);
+    started.at -= 38000;
+    await onEvent({ ...event, done: 296, bytes_done: 201000000 });
+    document.title = 'OK';
+  }
+  checkProgress().catch(error => { document.title = error.message; throw error; });
+</script>
+</html>

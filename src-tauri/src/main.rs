@@ -23,12 +23,14 @@ const MARGIN: i32 = 12;
 
 /// Coloca la ventana con `height` px lógicos de alto y la enseña.
 /// Windows: abajo a la derecha, junto a la bandeja. Linux: arriba a la derecha.
-fn show_popup(app: &AppHandle, height: f64) {
-    let Some(win) = app.get_webview_window("popup") else { return };
-    let _ = win.set_size(LogicalSize::new(360.0, height));
+#[tauri::command]
+fn show(win: WebviewWindow, height: f64, activate: bool) {
+    let Some(config) = win.app_handle().config().app.windows.iter().find(|w| w.label == win.label()) else { return };
+    let requested = LogicalSize::new(config.width, height);
+    let _ = win.set_size(requested);
     if let Ok(Some(mon)) = win.primary_monitor() {
         // El tamaño que se acaba de pedir, no el que dice la ventana: aún no se ha aplicado
-        let size = LogicalSize::new(360.0, height).to_physical::<i32>(mon.scale_factor());
+        let size = requested.to_physical::<i32>(mon.scale_factor());
         let area = mon.work_area();
         let x = area.position.x + area.size.width as i32 - size.width - MARGIN;
         let y = if cfg!(windows) {
@@ -38,8 +40,13 @@ fn show_popup(app: &AppHandle, height: f64) {
         };
         let _ = win.set_position(PhysicalPosition::new(x, y));
     }
-    let _ = win.show();
-    let _ = win.set_focus();
+    let hidden = !win.is_visible().unwrap_or(false);
+    if hidden {
+        let _ = win.show();
+    }
+    if hidden || activate {
+        let _ = win.set_focus();
+    }
 }
 
 /// Mismo sitio que `app_data_dir` de Tauri (data_dir + identifier), sin necesitar la app.
@@ -225,12 +232,6 @@ fn set_settings(
     }
     save_settings(&app).map_err(|e| e.to_string())?;
     Ok(settings_view(&app, &flow))
-}
-
-/// El popup mide su contenido y pide este alto antes de aparecer.
-#[tauri::command]
-fn show(app: AppHandle, height: f64) {
-    show_popup(&app, height);
 }
 
 #[tauri::command]
