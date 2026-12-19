@@ -63,9 +63,53 @@ function newer(a, b) {
 // "0.1.0-beta" → "0.1.0 Beta"
 const versionText = v => v.replace(/^v/, '').replace(/-(\w)(.*)$/, (_, c, rest) => ` ${c.toUpperCase()}${rest.replace(/\./g, ' ')}`);
 
+const updateKey = 'revelado.updates';
+let cached = null;
+let checking = null;
+try { cached = JSON.parse(localStorage.getItem(updateKey)); }
+catch { /* La caché puede estar dañada o el almacenamiento desactivado. */ }
+
+function saveCheck(entry) {
+  cached = entry;
+  try { localStorage.setItem(updateKey, JSON.stringify(entry)); }
+  catch { /* La caché en memoria sigue disponible. */ }
+}
+
+function limitError(until) {
+  // Redondear hacia arriba para no sugerir un reintento antes del desbloqueo.
+  const time = new Date(Math.ceil(until / 60000) * 60000);
+  const hour = time.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  return new Error(`Has alcanzado el límite de consultas de GitHub. Vuelve a intentarlo a las ${hour}`);
+}
+
+async function findUpdate(s, manual = false) {
+  if (checking) return checking;
+  if (cached?.retryAt > Date.now()) throw limitError(cached.retryAt);
+  const key = `${s.repo}/${s.package}/${s.version}`;
+  if (!manual && cached?.key === key && cached.expires > Date.now()) return cached.result;
+  checking = fetchUpdate(s);
+  try {
+    const result = await checking;
+    saveCheck({ key, result, expires: Date.now() + 3600000 });
+    return result;
+  } finally { checking = null; }
+}
+
 // La release más nueva publicada (incluidas las beta) si es más nueva que la instalada; si no, null
-async function findUpdate(s) {
+async function fetchUpdate(s) {
   const r = await fetch(`https://api.github.com/repos/${s.repo}/releases?per_page=20`, { headers: { Accept: 'application/vnd.github+json' } });
+  if (r.status === 403 || r.status === 429) {
+    const wait = Number(r.headers.get('Retry-After'));
+    const exhausted = r.headers.get('X-RateLimit-Remaining') === '0';
+    if (exhausted || wait > 0 || r.status === 429) {
+      const reset = exhausted ? Number(r.headers.get('X-RateLimit-Reset')) * 1000 : 0;
+      const now = Date.now();
+      const until = Math.max(reset || 0, now + (wait || 0) * 1000);
+      const retryAt = until > now ? until : now + 60000;
+      saveCheck({ retryAt });
+      throw limitError(retryAt);
+    }
+  }
   if (!r.ok) throw new Error(`GitHub respondió ${r.status}`);
   const best = (await r.json()).filter(x => !x.draft).reduce((a, x) => (!a || newer(x.tag_name, a.tag_name) ? x : a), null);
   if (!best || !newer(best.tag_name, s.version)) return null;
@@ -216,7 +260,7 @@ const views = {
     <div class="folders">${s.all.map(([id, label]) =>
       `<label class="row"><input type="checkbox" data-pick="${id}"${s.groups.includes(id) ? ' checked' : ''}><span>${esc(label)}</span></label>`).join('')}</div>
     <label class="dest">${icons.refresh}<span>Buscar actualizaciones al arrancar</span><input type="checkbox" data-do="check-updates"${s.check_updates ? ' checked' : ''}></label>
-    <div class="figure"><p id="update">Versión ${esc(versionText(s.version))}</p></div>
+    <div class="figure"><p id="update" role="status">Versión ${esc(versionText(s.version))}</p></div>
     <div class="actions">
       ${btn('secondary', 'Buscar actualizaciones', 'check')}
       ${btn('primary', 'Cerrar', 'close', 'esc enter')}
@@ -266,6 +310,14 @@ function updateProgress(s) {
   }
 }
 
+async function fitPopup(force, activate) {
+  const height = Math.ceil(pop.getBoundingClientRect().height);
+  if (force || height !== shownHeight) {
+    shownHeight = height;
+    await invoke('show', { height, activate });
+  }
+}
+
 async function render(state, data) {
   const changed = state !== current;
   if (!changed && state === 'progress') return updateProgress(data);
@@ -276,12 +328,7 @@ async function render(state, data) {
     updateProgress(data);
   }
   if (changed) { pop.style.animation = 'none'; pop.offsetHeight; pop.style.animation = ''; }
-  // Mostrar y ajustar el alto solo si cambia: en el progreso no robar el foco en cada archivo
-  const height = Math.ceil(pop.getBoundingClientRect().height);
-  if (changed || height !== shownHeight || state === 'settings') {
-    shownHeight = height;
-    await invoke('show', { height, activate: state === 'settings' });
-  }
+  await fitPopup(changed || state === 'settings', state === 'settings');
   if (!changed || current !== state) return;
   // Con foco para que Enter funcione, pero sin el anillo hasta que se use el teclado
   (pop.querySelector('[data-key~="enter"]') || pop.querySelector('button'))?.focus({ focusVisible: false });
@@ -331,10 +378,14 @@ async function run(action, el) {
         const line = pop.querySelector('#update');
         const s = await invoke('get_settings');
         line.textContent = 'Buscando…';
-        try { update = await findUpdate(s); }
-        catch (err) { line.textContent = `No se pudo comprobar: ${err.message}`; return; }
-        if (!update) { line.textContent = `Versión ${versionText(s.version)}. Es la más reciente`; return; }
-        line.innerHTML = `Hay una versión nueva: ${esc(versionText(update.version))} · <a href="#" data-do="download">Descargar</a>`;
+        try {
+          update = await findUpdate(s, true);
+          if (update) line.innerHTML = `Hay una versión nueva: ${esc(versionText(update.version))} · <a href="#" data-do="download">Descargar</a>`;
+          else line.textContent = `Versión ${versionText(s.version)}. Es la más reciente`;
+        } catch (err) {
+          line.textContent = cached?.retryAt > Date.now() ? err.message : `No se pudo comprobar: ${err.message}`;
+        }
+        if (current === 'settings' && line.isConnected) await fitPopup(false, false);
         return;
       }
       case 'release': return await invoke('release_phone');

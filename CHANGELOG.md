@@ -2,6 +2,19 @@
 
 Formato: versión, fecha y lo que cambia para quien usa la app. Versiones con [semver](https://semver.org/lang/es/).
 
+## 0.3.0 · 2026-12-19
+
+### Instalación en Windows
+
+- Si tienes la 0.1.0-beta en su carpeta original, el instalador redirige el inicio automático y los accesos del menú Inicio y del escritorio que aún abran la beta. También funciona si ya instalaste la 0.2.0 y quedaron accesos antiguos.
+- Si la beta está abierta, espera a que terminen las transferencias, elige **Salir** en la bandeja y pulsa **Reintentar**. El instalador no fuerza el cierre de la beta.
+- La migración se aplica al perfil que ejecuta el instalador. Respeta el inicio automático desactivado y los accesos personalizados. Conserva la instalación anterior, los ajustes y el registro de archivos copiados.
+
+### Actualizaciones
+
+- Si GitHub limita las consultas, Ajustes muestra la hora local a partir de la que se puede volver a intentar. Hasta entonces, Revelado evita repetir la petición.
+- Al arrancar, Revelado reutiliza durante una hora el resultado de la última comprobación. El botón Buscar actualizaciones sigue consultando GitHub en el momento si hay cuota disponible.
+
 ## 0.2.0 · 2026-12-19
 
 **Si usas la 0.1.0-beta en Windows**, desinstálala primero desde Configuración → Aplicaciones. La beta se instalaba en tu carpeta de usuario. La versión 0.2.0 se instala en `C:\Program Files\Revelado` para todo el equipo y pide permiso de administrador.

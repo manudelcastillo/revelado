@@ -26,7 +26,7 @@ En Linux con GNOME, el escritorio abre el móvil al conectarlo; la app ofrece un
 
 ## Actualizar
 
-**Windows desde la 0.1.0-beta** — Desinstala la beta desde Configuración → Aplicaciones antes de instalar la 0.2.0. La instalación pasa de la carpeta de usuario a `C:\Program Files\Revelado`.
+**Windows desde la 0.1.0-beta** — A partir de la 0.3.0 puedes instalar directamente la nueva versión. Espera a que acaben las transferencias y elige **Salir** en la bandeja. El instalador redirige los accesos del menú Inicio y del escritorio y el inicio automático del usuario que todavía apunten a la beta original. La beta queda instalada en su carpeta de usuario. Si la desinstalas después, revisa **Iniciar con el sistema** en Ajustes porque el desinstalador antiguo puede desactivarlo.
 
 Consulta las novedades de cada versión en el [historial de cambios](CHANGELOG.md).
 
@@ -49,7 +49,7 @@ REVELADO_FAKE_PHONE=/copia/de/tests/fixtures/phone cargo tauri dev   # sin móvi
 1. Cambia `version` en `src-tauri/tauri.conf.json` (es el único sitio) y anota los cambios en `CHANGELOG.md`.
 2. Commit, etiqueta con la misma versión y súbela:
    ```sh
-   git tag v0.2.0 && git push origin main v0.2.0
+   git tag v0.3.0 && git push origin main v0.3.0
    ```
 3. GitHub Actions prueba, genera los instaladores y publica la release. Las versiones con `-beta` salen como pre-release.
    Si la etiqueta no coincide con la versión de `tauri.conf.json`, el workflow falla sin publicar nada.

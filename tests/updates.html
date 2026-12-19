@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Prueba de actualizaciones</title>
+<link rel="stylesheet" href="../ui/style.css">
+<div id="pop" class="pop"></div>
+<script>
+  const settings = { repo: 'test/revelado', version: '0.2.0', package: 'exe', groups: [], all: [], dest: 'Fotos' };
+  let height, requests = 0, respond;
+  window.__TAURI__ = {
+    core: { invoke: async (cmd, args) => {
+      if (cmd === 'get_settings') return settings;
+      if (cmd === 'show') height = args.height;
+    } },
+    event: { listen() {} },
+  };
+  window.fetch = async () => { requests++; return respond(); };
+</script>
+<script src="../ui/app.js"></script>
+<script>
+  async function checkUpdates() {
+    const check = (ok, message) => { if (!ok) throw Error(message); };
+    const now = new Date(2026, 11, 19, 15, 45).getTime();
+    Date.now = () => now;
+    cached = null;
+    respond = () => Response.json([]);
+    await Promise.all([findUpdate(settings), findUpdate(settings)]);
+    await findUpdate(settings);
+    check(requests === 1, 'Consulta automática repetida');
+    cached.expires = now;
+    respond = () => Response.json([{ tag_name: 'v0.3.0', assets: [{ name: 'app-setup.exe', browser_download_url: 'test.exe' }] }]);
+    check((await findUpdate(settings)).url === 'test.exe', 'Caché caducada');
+    await run('settings');
+    const line = pop.querySelector('#update');
+    respond = () => new Response(null, { status: 403 });
+    await run('check');
+    check(line.textContent.includes('403'), 'Se confundió otro error con el límite');
+    respond = () => new Response(null, { status: 429, headers: { 'Retry-After': '90' } });
+    await run('check');
+    check(line.textContent.includes('15:47'), 'No se respetó Retry-After');
+    Date.now = () => now + 90000;
+    respond = () => new Response(null, { status: 403, headers: {
+      'X-RateLimit-Remaining': '0', 'X-RateLimit-Reset': String(now / 1000 + 1062),
+    } });
+    await run('check');
+    cached = JSON.parse(localStorage.getItem(updateKey));
+    await run('check');
+    check(requests === 5 && line.textContent.includes('16:03'), 'Límite tras reiniciar');
+    check(height === Math.ceil(pop.getBoundingClientRect().height), 'Aviso recortado');
+    document.title = 'OK';
+  }
+  checkUpdates().catch(error => { document.title = error.message; throw error; });
+</script>
+</html>
